@@ -391,6 +391,8 @@ class HunHaxDoctor:
             output = step.get("output", "").strip()
             if output:
                 lines.append(output[-1800:])
+        if any(step.get("reboot_required") for step in report.get("steps", [])):
+            lines.append("NOT: DISM işlemi tamamlandı; Windows yeniden başlatma gerektirebilir.")
         lines += ["", "Rapor dosyası: " + report.get("report_path", "kaydedilemedi")]
         self._append(self.overview_text, "\n".join(lines))
         self.notebook.select(self.overview_tab)
