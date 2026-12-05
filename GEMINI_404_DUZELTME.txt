@@ -1,0 +1,27 @@
+HUNHAX PC DOKTORU AI v0.4.3 - GEMINI LIVE HTTP 404 DÜZELTMESİ
+
+Neden:
+Önceki sürümde sabit model adı gemini-2.5-flash-native-audio-preview-12-2025 idi.
+HTTP 404, Live API sunucusunun istenen model/rotayı bulamadığını gösterebilir.
+Bu sürüm varsayılanı güncel model takma adına geçirir:
+gemini-2.5-flash-native-audio-latest
+
+Kurulum:
+1. Önce mevcut klasörünüzün yedeğini alın.
+2. Bu ZIP'i yeni klasöre çıkarın.
+3. PowerShell'de:
+   python -m pip install --upgrade -r requirements.txt
+4. Eski GEMINI_LIVE_MODEL değişkeni tanımlıysa temizleyin:
+   [Environment]::SetEnvironmentVariable("GEMINI_LIVE_MODEL", $null, "User")
+   veya şu değere ayarlayın:
+   setx GEMINI_LIVE_MODEL "gemini-2.5-flash-native-audio-latest"
+5. Uygulamayı tamamen kapatıp yeniden açın.
+
+API anahtarınızı paylaşmayın. 404 sürerse:
+- Google AI Studio'da aynı anahtarın ait olduğu projeyi ve Gemini API erişimini kontrol edin.
+- Ağ/proxy güvenlik yazılımının WebSocket bağlantısını engellemediğini kontrol edin.
+- Hata metninin tamamını (API anahtarı olmadan) paylaşın.
+
+Not:
+Model takma adı Google tarafından yönetilir; hesap/proje erişimi veya model kullanılabilirliği
+sorununu tek başına kod garantili olarak gideremez.
