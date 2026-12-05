@@ -7,7 +7,6 @@ import os
 import subprocess
 import webbrowser
 import ctypes
-from pathlib import Path
 from tkinter import messagebox
 
 SITES = {
@@ -67,10 +66,10 @@ class VoiceCommandExecutor:
         for name, command in APP_COMMANDS.items():
             if name in text and any(v in text for v in ("aç", "ac", "başlat", "başlatsana")):
                 try:
-                    subprocess.Popen(command, shell=False)
-                    return self._reply(f"{name} açılıyor.")
+                    self._launch_app(name, command)
+                    return self._reply(f"{name} için Windows başlatma isteği gönderildi.")
                 except Exception as exc:
-                    return self._reply(f"{name} açılamadı: {exc}")
+                    return self._reply(f"{name} başlatılamadı: {exc}")
 
         # Media keys (Windows multimedia keyboard events).
         if any(x in text for x in ("filmi durdur", "videoyu durdur", "müziği durdur", "duraklat", "oynatmayı durdur")):
@@ -164,6 +163,23 @@ class VoiceCommandExecutor:
             "Bu sesli komutu henüz tanımlamadım. Şu an uygulama açma, web sitesi açma, "
             "medya kontrolü, pil, oyun izleme ve ağ teşhisi komutlarını destekliyorum."
         )
+
+    @staticmethod
+    def _launch_app(name, command):
+        """Launch only a fixed allow-listed Windows app."""
+        if os.name != "nt":
+            raise OSError("Windows uygulamaları yalnızca Windows'ta açılabilir.")
+
+        # Modern Windows Calculator is a packaged app; URI activation is
+        # generally more reliable than relying only on calc.exe being on PATH.
+        if name == "hesap makinesi":
+            try:
+                os.startfile("calculator:")
+                return
+            except (AttributeError, OSError):
+                pass
+
+        subprocess.Popen(command, shell=False, close_fds=True)
 
     @staticmethod
     def _media_key(vk):
