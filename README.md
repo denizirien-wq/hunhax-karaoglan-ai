@@ -1,55 +1,52 @@
-# HUNHAX KARAOĞLAN AI
+# HUNHAX PC DOKTORU
 
-Türkçe sesli asistan ve Windows yardımcı uygulaması.
+Windows bilgisayarını taramak, Windows sistem dosyalarını güvenli ve kontrollü şekilde onarmak, işlem sonucunu doğrulamak ve raporlamak için geliştirilen masaüstü uygulaması.
 
-## Özellikler
-- Gemini Live ile gerçek zamanlı Türkçe sesli sohbet
-- İzin listesiyle sınırlandırılmış Windows uygulama ve web sitesi açma
-- Medya tuşları ve temel sesli PC kontrolü
-- HUNHAX PC Doktoru paneli: CPU/RAM/disk izlemesi ve salt okunur sistem teşhisi
-- İsteğe bağlı Groq analizi
-- Kullanıcı onaylı sınırlı optimizasyon işlemleri
+## Bu sürümde
+
+- CPU, RAM, disk ve Windows olay günlüklerini salt okunur olarak inceler.
+- Tek düğmeyle sabit onarım akışını başlatır: DISM RestoreHealth, SFC /scannow ve CHKDSK C: /scan.
+- Her komutun çıkış kodunu ve çıktısını kaydeder.
+- Onarım raporlarını `%LOCALAPPDATA%\HUNHAX_PC_DOKTORU\reports` klasörüne JSON olarak yazar.
+- Yönetici izni yoksa onarım komutlarını çalıştırmaz.
+- Komutlar sabit izin listesinde; kullanıcı girdisi komut satırına eklenmez ve shell kullanımı kapalıdır.
 
 ## Gereksinimler
-- Windows 10/11
-- Python 3.13 önerilir (ses paketleri için uyumluluğu kontrol edin)
-- Mikrofon ve hoparlör
-- Gemini API anahtarı; Groq analizi için isteğe bağlı Groq API anahtarı
+
+- Windows 10 veya Windows 11
+- Python 3.10 veya üzeri
+- Yönetici yetkisi (yalnızca onarım için)
+- İnternet bağlantısı (DISM'in gerekli Windows bileşenlerini edinmesi gerekebilir)
 
 ## Kurulum
-```powershell
+
+CMD'yi açıp proje klasörüne geç:
+
+```cmd
 py -m pip install -r requirements.txt
-```
-
-Gemini Live için anahtar:
-```powershell
-setx GEMINI_API_KEY "ANAHTARINI_BURAYA_YAZ"
-```
-İsteğe bağlı Groq:
-```powershell
-setx GROQ_API_KEY "GROQ_ANAHTARINI_BURAYA_YAZ"
-```
-Terminali ve uygulamayı kapatıp yeniden açın. Anahtarları sohbete, kaynak koda veya GitHub'a koymayın. Daha önce paylaşılmış bir anahtarı iptal edip yenisini üretin.
-
-## Başlatma
-```powershell
 py main.py
 ```
 
-## Güvenlik
-- Sesli komutlar `voice_commands.py` içindeki sabit izin listesiyle sınırlıdır.
-- Gemini'nin serbest metni doğrudan PowerShell veya CMD'ye çalıştırılmaz.
-- Bu sürüm sistem dosyalarını/ayarlarını kendiliğinden değiştirmez.
-- Onay gerektiren işlemler kullanıcı onayı olmadan yürütülmez.
-- Sistem teşhisleri mümkün olduğunca salt okunur çalışır.
+Onarım yapmak için CMD'yi **Yönetici olarak** aç ve aynı komutları proje klasöründe çalıştır.
 
-## Bilinen sınırlamalar
-- Gemini Live model erişimi, API anahtarı, Google hesabı ve kota/ücretlendirme koşullarına bağlıdır.
-- Mikrofon, hoparlör, Windows ve ağ üzerinde gerçek cihaz testi gerekir.
-- Hesap Makinesi modern Windows'ta `calculator:` URI'siyle etkinleştirilir; diğer izinli uygulamalar doğrudan başlatılır. Windows penceresinin görünmesi gerçek cihazda ayrıca doğrulanmalıdır.
-- Başlatıcı için temel birim testleri `py -m unittest discover -s tests` komutuyla çalıştırılabilir.
-- Otomatik güncelleme için GitHub Release/asset hazırlığı ve uçtan uca test gerekir.
-- Bu depo için Windows uçtan uca test edilmiş olduğu iddia edilmez.
+## Otomatik onarım akışı
 
-## Geliştirme
-PR ve hata bildirimleri memnuniyetle karşılanır.
+1. `DISM.exe /Online /Cleanup-Image /RestoreHealth` — Windows bileşen deposunu onarmayı dener.
+2. `sfc.exe /scannow` — korunan Windows sistem dosyalarını tarar ve onarılabilenleri düzeltir.
+3. `chkdsk.exe C: /scan` — C: sürücüsünü çevrimiçi tarar. `/f` veya `/r` kullanılmaz.
+
+Herhangi bir adım başarısız olursa akış güvenli tarafta kalmak için durur. Uzun sürebilir; bilgisayarı kapatma. Uygulama başlamadan önce yapılacak işlemleri gösterir ve onay ister.
+
+## Güvenlik sınırları
+
+Bu sürüm otomatik olarak kayıt defteri değiştirmez, sürücü kaldırmaz/güncellemez, Windows servislerini kapatmaz, disk biçimlendirmez, kişisel dosya silmez ve zorla yeniden başlatmaz. CHKDSK yalnızca çevrimiçi tarama modunda çalışır. Onarımın başarılı olması garanti edilmez; rapordaki her adımın sonucu kontrol edilmelidir. Önemli dosyaların yedeğini almak önerilir.
+
+Bu proje tam otomatik donanım tamiri yapamaz. Fiziksel disk/SSD arızası, RAM arızası, BIOS/UEFI ve donanım sorunları ayrıca değerlendirilmelidir.
+
+## Testler
+
+```cmd
+py -m unittest discover -s tests
+```
+
+Testler komut akışını taklit eder; gerçek Windows onarımı veya donanım testi gerçekleştirmez.
