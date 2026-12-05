@@ -19,13 +19,7 @@ try:
 except ImportError:
     psutil = None
 
-try:
-    from groq import Groq
-except ImportError:
-    Groq = None
-
-
-APP_NAME = "HUNHAX KARAOĞLAN AI"
+APP_NAME = "HUNHAX PC DOKTORU"
 APP_VERSION = "0.5.0"
 # Keep user data outside the PyInstaller temporary extraction directory.
 if getattr(sys, "frozen", False):
@@ -185,7 +179,7 @@ class HunHaxDoctor:
             bg=BG, fg=TEXT, font=("Segoe UI", 21, "bold")
         ).pack(anchor="w")
         tk.Label(
-            header, text="Windows 11 • Donanım izleme • Olay günlükleri • Groq AI",
+            header, text="Windows 10/11 • Sistem teşhisi • Güvenli otomatik onarım",
             bg=BG, fg=MUTED, font=("Segoe UI", 10)
         ).pack(anchor="w", pady=(5, 0))
 
@@ -218,18 +212,14 @@ class HunHaxDoctor:
         self.overview_tab = tk.Frame(self.notebook, bg=BG)
         self.process_tab = tk.Frame(self.notebook, bg=BG)
         self.events_tab = tk.Frame(self.notebook, bg=BG)
-        self.ai_tab = tk.Frame(self.notebook, bg=BG)
 
         self.notebook.add(self.overview_tab, text="Genel Bakış")
         self.notebook.add(self.process_tab, text="En Çok Kaynak Kullananlar")
         self.notebook.add(self.events_tab, text="Windows Hataları")
-        self.notebook.add(self.ai_tab, text="AI Analizi")
 
         self.overview_text = self._text_area(self.overview_tab)
         self._build_process_table()
         self._build_events_table()
-        self.ai_text = self._text_area(self.ai_tab)
-        self._configure_ai_text_styles()
 
         self.show_dashboard()
 
@@ -319,8 +309,6 @@ class HunHaxDoctor:
                     self._set_status(*payload)
                 elif kind == "scan_done":
                     self._on_scan_done(payload)
-                elif kind == "ai_done":
-                    self._on_ai_done(payload)
                 elif kind == "repair_done":
                     self._on_repair_done(payload)
                 elif kind == "error":
@@ -574,7 +562,7 @@ class HunHaxDoctor:
                 lines.append("Bu filtrede olay bulunamadı. Bu, sistemde hiç sorun olmadığı anlamına gelmez.")
         lines += [
             "",
-            "Not: Bu sürüm teşhis yapar; hiçbir Windows ayarını değiştirmez ve onarım komutu çalıştırmaz."
+            "Not: Sistem taraması salt okunurdur. Otomatik onarım ayrı düğmeden, yönetici izni ve onayla başlatılır."
         ]
         self._append(self.overview_text, "\n".join(lines))
 
@@ -600,188 +588,6 @@ class HunHaxDoctor:
             )
 
         self.notebook.select(self.overview_tab)
-
-    def start_ai(self):
-        if not self.report:
-            messagebox.showwarning("Önce tarama", "Önce tam sistem taraması yap.")
-            return
-        if not Groq:
-            messagebox.showerror(
-                "Groq paketi eksik",
-                "PowerShell'de şu komutu çalıştır:\npython -m pip install groq"
-            )
-            return
-        if not os.getenv("GROQ_API_KEY"):
-            messagebox.showwarning(
-                "API anahtarı bulunamadı",
-                "GROQ_API_KEY ortam değişkeni tanımlı değil.\n"
-                "PowerShell: setx GROQ_API_KEY \"API_ANAHTARIN\"\n"
-                "Sonra uygulamayı tamamen kapatıp yeniden aç."
-            )
-            return
-
-        consent = messagebox.askyesno(
-            "Groq'a veri gönderilecek",
-            "AI analizi için sistem özeti, çalışan işlem adları/kullanım değerleri "
-            "ve son 24 saatteki en fazla 30 Windows System hata/critical olayının "
-            "mesajları Groq API'ye gönderilecek.\n\n"
-            "Bu bilgiler bilgisayarından çıkar. Devam etmek istiyor musun?"
-        )
-        if not consent:
-            return
-        self._start_worker(self._analyze_with_groq)
-
-    def _analyze_with_groq(self):
-        try:
-            self.events.put(("status", ("GROQ AI ANALİZ EDİYOR...", YELLOW)))
-            model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-            client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-
-            # Keep the payload compact and avoid sending full command lines or file contents.
-            compact = {
-                "system": self.report["system"],
-                "top_memory_processes": self.report["top_memory_processes"],
-                "top_cpu_processes": self.report["top_cpu_processes"],
-                "windows_events": self.report["windows_events"][:20],
-                "windows_events_error": self.report["windows_events_error"],
-                "advanced_hardware": getattr(self, "advanced_report", None)
-            }
-            response = client.chat.completions.create(
-                model=model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "Sen HUNHAX PC DOKTORU AI adlı Windows teşhis asistanısın. "
-                            "Yalnızca verilen rapora dayan; kanıt olmayan arızayı kesinmiş gibi sunma. "
-                            "CPU/RAM anlık ölçümlerinin tek başına arıza kanıtı olmadığını, disk doluluk "
-                            "oranının fiziksel disk sağlığı olmadığını belirt. Bu sürüm sadece teşhis yapar. "
-                            "advanced_hardware.TPMStatus NOT_PRESENT ise TPM bulunmamasını arıza, kritik/yüksek "
-                            "risk veya onarım gereksinimi olarak sınıflandırma; TPM-WMI/TPM sertifika olaylarını "
-                            "bu cihaz için beklenen/ilgili olmayan bilgi olarak değerlendir ve çözüm adımı üretme. "
-                            "TPM durumu UNKNOWN ise yok diye varsayma; yalnızca doğrulanamadığını söyle. "
-                            "TPM 2.0 sürümü doğrulanmadıysa TPM 2.0 varmış gibi konuşma. Secure Boot, TPM'den "
-                            "ayrı bir özelliktir; TPM yok diye Secure Boot hakkında çıkarım yapma. "
-                            "Yanıtını SADECE geçerli JSON olarak üret, markdown veya tablo kullanma. "
-                            "Şu şemayı kullan: {\"summary\":\"kısa genel değerlendirme\","
-                            "\"findings\":[{\"category\":\"CPU/RAM/Disk/Windows/Donanım/Güvenlik\","
-                            "\"title\":\"bulgu başlığı\",\"severity\":\"Kritik/Yüksek/Orta/Düşük/Bilgi\","
-                            "\"evidence\":\"rapordaki kanıt\",\"possible_causes\":[\"olası neden\"],"
-                            "\"safe_checks\":[\"zararsız kontrol adımı\"],"
-                            "\"repair_required\":true}],\"next_steps\":[\"öncelikli sonraki adım\"]}. "
-                            "Her bulguyu ayrı kayıt yap. Veri yoksa boş liste kullan. Komut çalıştırma, "
-                            "dosya silme, servis kapatma veya kayıt defteri değişikliği önermeden önce riskleri açıkla."
-                        )
-                    },
-                    {
-                        "role": "user",
-                        "content": "Aşağıdaki salt okunur sistem raporunu analiz et:\n"
-                                   + json.dumps(compact, ensure_ascii=False, default=str)
-                    }
-                ],
-                max_completion_tokens=1800
-            )
-            answer = response.choices[0].message.content or "AI yanıt üretmedi."
-            self.events.put(("ai_done", (answer, model)))
-        except Exception as exc:
-            self.events.put(("error", f"Groq analiz hatası: {exc}"))
-            self.events.put(("busy", False))
-
-    def _configure_ai_text_styles(self):
-        self.ai_text.tag_configure("title", foreground=CYAN, font=("Segoe UI", 15, "bold"), spacing3=8)
-        self.ai_text.tag_configure("section", foreground=GREEN, font=("Segoe UI", 11, "bold"), spacing1=10, spacing3=5)
-        self.ai_text.tag_configure("normal", foreground=TEXT, font=("Segoe UI", 10))
-        self.ai_text.tag_configure("muted", foreground=MUTED, font=("Segoe UI", 9))
-        self.ai_text.tag_configure("critical", foreground="#ff5268", font=("Segoe UI", 10, "bold"))
-        self.ai_text.tag_configure("high", foreground="#ff9955", font=("Segoe UI", 10, "bold"))
-        self.ai_text.tag_configure("medium", foreground=YELLOW, font=("Segoe UI", 10, "bold"))
-        self.ai_text.tag_configure("low", foreground=GREEN, font=("Segoe UI", 10, "bold"))
-        self.ai_text.tag_configure("info", foreground=CYAN, font=("Segoe UI", 10, "bold"))
-        self.ai_text.tag_configure("card", lmargin1=12, lmargin2=12, rmargin=10, spacing1=3, spacing3=7)
-
-    def _insert_ai_line(self, text, tag="normal"):
-        self.ai_text.insert("end", text + "\n", tag)
-
-    def _render_ai_report(self, answer, model):
-        self._clear(self.ai_text)
-        self._insert_ai_line("HUNHAX AI TEŞHİS RAPORU", "title")
-        self._insert_ai_line(f"Model: {model}  |  {datetime.now().strftime('%d.%m.%Y %H:%M')}", "muted")
-        self._insert_ai_line("ÖNEMLİ: Bu analiz öneridir; bu sürüm bilgisayarında onarım yapmaz.", "muted")
-        self._insert_ai_line("", "normal")
-
-        data = None
-        try:
-            cleaned = answer.strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.split("\n", 1)[-1]
-                if cleaned.endswith("```"):
-                    cleaned = cleaned[:-3]
-            data = json.loads(cleaned)
-        except Exception:
-            data = None
-
-        if not isinstance(data, dict):
-            # Readable fallback for older model replies that are not JSON.
-            for line in answer.splitlines():
-                stripped = line.strip()
-                if not stripped:
-                    self._insert_ai_line("", "normal")
-                elif stripped.startswith("#") or stripped.startswith("##"):
-                    self._insert_ai_line(stripped.lstrip("# ").upper(), "section")
-                elif "**Kritik" in stripped or "**Yüksek" in stripped:
-                    self._insert_ai_line(stripped.replace("**", ""), "high")
-                else:
-                    self._insert_ai_line(stripped.replace("**", ""), "normal")
-            self._insert_ai_line("", "normal")
-            self._insert_ai_line("Not: Daha düzenli renkli rapor için sonraki AI analizinde yapılandırılmış çıktı kullanılacak.", "muted")
-            return
-
-        self._insert_ai_line("GENEL DEĞERLENDİRME", "section")
-        self._insert_ai_line(str(data.get("summary", "Genel değerlendirme verilmedi.")), "normal")
-
-        findings = data.get("findings", [])
-        if not isinstance(findings, list):
-            findings = []
-        self._insert_ai_line("BULGULAR VE KATEGORİLER", "section")
-        if not findings:
-            self._insert_ai_line("Belirtilen raporda sınıflandırılabilir bir bulgu bildirilmedi.", "normal")
-
-        severity_tags = {"kritik": "critical", "yüksek": "high", "orta": "medium", "düşük": "low", "bilgi": "info"}
-        for index, item in enumerate(findings, 1):
-            if not isinstance(item, dict):
-                continue
-            severity = str(item.get("severity", "Bilgi"))
-            tag = severity_tags.get(severity.casefold(), "info")
-            category = str(item.get("category", "Genel"))
-            title = str(item.get("title", f"Bulgu {index}"))
-            self._insert_ai_line(f"{index}.  {category.upper()}  •  {title}", "section")
-            self._insert_ai_line(f"ÖNEM: {severity.upper()}", tag)
-            self._insert_ai_line("KANIT", "muted")
-            self._insert_ai_line(str(item.get("evidence", "Raporda açık kanıt belirtilmedi.")), "normal")
-            causes = item.get("possible_causes", [])
-            if isinstance(causes, list) and causes:
-                self._insert_ai_line("OLASI NEDENLER", "muted")
-                for cause in causes:
-                    self._insert_ai_line("• " + str(cause), "normal")
-            checks = item.get("safe_checks", [])
-            if isinstance(checks, list) and checks:
-                self._insert_ai_line("GÜVENLİ KONTROLLER", "muted")
-                for step_no, check in enumerate(checks, 1):
-                    self._insert_ai_line(f"{step_no}) {check}", "normal")
-            self._insert_ai_line("", "normal")
-
-        steps = data.get("next_steps", [])
-        if isinstance(steps, list) and steps:
-            self._insert_ai_line("ÖNCELİKLİ SONRAKİ ADIMLAR", "section")
-            for index, step in enumerate(steps, 1):
-                self._insert_ai_line(f"{index}) {step}", "normal")
-
-    def _on_ai_done(self, payload):
-        answer, model = payload
-        self.events.put(("busy", False))
-        self._set_status(f"AI ANALİZİ TAMAMLANDI — {model}", GREEN)
-        self._render_ai_report(answer, model)
-        self.notebook.select(self.ai_tab)
 
     def start_advanced_scan(self):
         from advanced_diagnostics import collect_advanced
@@ -961,9 +767,6 @@ class HunHaxDoctor:
 
     def show_diagnostics(self):
         self.notebook.select(self.process_tab)
-
-    def show_ai(self):
-        self.notebook.select(self.ai_tab)
 
     def show_reports(self):
         self.save_report()
