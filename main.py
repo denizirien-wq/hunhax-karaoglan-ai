@@ -208,8 +208,6 @@ class HunHaxDoctor:
         self.scan_button.pack(side="left", padx=(0, 8))
         self.repair_button = self._button(actions, "OTOMATİK ONARIMI BAŞLAT", self.start_auto_repair, GREEN, BG)
         self.repair_button.pack(side="left", padx=8)
-        self.ai_button = self._button(actions, "GROQ İLE ANALİZ ET", self.start_ai, GREEN, BG)
-        self.ai_button.pack(side="left", padx=8)
         self.save_button = self._button(actions, "RAPORU KAYDET", self.save_report, PANEL_ALT, TEXT)
         self.save_button.pack(side="left", padx=8)
         self.advanced_button = self._button(actions, "GELİŞMİŞ DONANIM / WINDOWS", self.start_advanced_scan, "#6b4eff", "white")
@@ -334,7 +332,6 @@ class HunHaxDoctor:
                     state = "disabled" if payload else "normal"
                     self.scan_button.config(state=state)
                     self.repair_button.config(state=state)
-                    self.ai_button.config(state=state)
         except queue.Empty:
             pass
         self.root.after(150, self._process_ui_queue)
