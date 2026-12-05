@@ -1,0 +1,35 @@
+HUNHAX JARVIS AI - İlk geliştirme sürümü
+=========================================
+
+Bu sürüm PC Doktoru'nun teşhis/optimizasyon/Gemini modüllerini korur ve JARVIS
+yerel komut penceresini ekler.
+
+Token tasarrufu:
+- Uygulama ve site açma komutları yerel allowlist ile çalışır; API çağrısı yapmaz.
+- Metin notları yerel dosyaya yazılır; API çağrısı yapmaz.
+- X gönderisi için taslak yerel dosyaya kaydedilir; X compose sayfası açılır.
+- Sosyal medya hesabına giriş ve son gönderme işlemi kullanıcı tarafından yapılır.
+
+Örnek:
+- Chrome'u aç (Chrome kuruluysa Windows varsayılan davranışına göre)
+- YouTube'u aç
+- X'i aç
+- Not Defteri'ni aç
+- Şunu yaz: Yarın saat 10'da toplantı var.
+- X için paylaşım taslağı hazırla: Teknoloji dünyasından kısa bir haber...
+
+Kurulum:
+1. ZIP'i yeni bir klasöre çıkarın.
+2. Python 3.13 önerilir.
+3. python -m pip install -r requirements.txt
+4. python main.py
+5. Sol menüden JARVIS ASİSTAN'a girin.
+
+Sınırlar:
+- Bu ilk sürüm serbest doğal dil anlayan tam bir ajan değildir.
+- Sadece sabit ve güvenli yerel komutları çalıştırır.
+- Web hesaplarında parolayı saklamaz; oturum açmayı kullanıcı yapar.
+- Gönderileri kendi başına yayınlamaz.
+- Keyfi PowerShell/CMD komutu çalıştırmaz.
+- Sesli Gemini Live ayrı menüde durur; bu JARVIS penceresine henüz bağlanmamıştır.
+- JARVIS komutlarını API'ye göndermediği için bu yerel komutlar token harcamaz.
