@@ -1,6 +1,5 @@
-# HUNHAX PC DOKTORU AI - v0.4
-# Read-only diagnostics + optional Groq analysis.
-# No repair command is executed in this version.
+# HUNHAX PC DOKTORU - v0.5.0
+# Windows diagnostics + fixed, conservative automatic repair workflow.
 
 import os
 import sys
@@ -27,7 +26,7 @@ except ImportError:
 
 
 APP_NAME = "HUNHAX KARAOĞLAN AI"
-APP_VERSION = "0.5.0
+APP_VERSION = "0.5.0"
 # Keep user data outside the PyInstaller temporary extraction directory.
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
