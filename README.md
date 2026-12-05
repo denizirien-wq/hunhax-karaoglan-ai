@@ -46,7 +46,8 @@ py main.py
 ## Bilinen sınırlamalar
 - Gemini Live model erişimi, API anahtarı, Google hesabı ve kota/ücretlendirme koşullarına bağlıdır.
 - Mikrofon, hoparlör, Windows ve ağ üzerinde gerçek cihaz testi gerekir.
-- Uygulama açma komutu bir süreç başlatır; Windows'un pencereyi gerçekten gösterdiği ayrıca doğrulanmayabilir.
+- Hesap Makinesi modern Windows'ta `calculator:` URI'siyle etkinleştirilir; diğer izinli uygulamalar doğrudan başlatılır. Windows penceresinin görünmesi gerçek cihazda ayrıca doğrulanmalıdır.
+- Başlatıcı için temel birim testleri `py -m unittest discover -s tests` komutuyla çalıştırılabilir.
 - Otomatik güncelleme için GitHub Release/asset hazırlığı ve uçtan uca test gerekir.
 - Bu depo için Windows uçtan uca test edilmiş olduğu iddia edilmez.
 
