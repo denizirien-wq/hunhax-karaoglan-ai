@@ -1,0 +1,36 @@
+HUNHAX PC DOKTORU AI — EXE oluşturma
+
+ÖNERİLEN: ONEDIR (daha kolay hata ayıklama ve ses kütüphanelerinde daha az sorun)
+1. Python kurulu bilgisayarda proje klasörünü aç.
+2. build_exe.bat dosyasına çift tıkla veya PowerShell'de:
+   .\build_exe.bat
+3. EXE şu konumda oluşur:
+   dist\HUNHAX_PC_DOKTORU\HUNHAX_PC_DOKTORU.exe
+4. Dağıtırken EXE'nin bulunduğu klasörün tamamını paylaş. Sadece EXE'yi kopyalama.
+
+TEK DOSYA:
+build_exe_onefile.bat çalıştır. Sonuç:
+dist\HUNHAX_PC_DOKTORU.exe
+Tek dosya açılışı daha yavaş olabilir ve bazı ses sürücüsü/kütüphane sorunları
+onedir'e göre daha zor teşhis edilir.
+
+API ANAHTARLARI:
+Anahtarları EXE içine gömme. Her bilgisayarda kullanıcı ortam değişkeni olarak tanımla:
+setx GROQ_API_KEY "GROQ_ANAHTARIN"
+setx GEMINI_API_KEY "GEMINI_ANAHTARIN"
+İsteğe bağlı:
+setx GEMINI_LIVE_MODEL "gemini-2.5-flash-native-audio-preview-12-2025"
+Ardından Windows oturumunu veya uygulamayı yeniden başlat.
+
+VERİLER:
+Teşhis raporları şu klasöre yazılır:
+%LOCALAPPDATA%\HUNHAX_PC_DOKTORU\reports
+
+NOTLAR:
+- EXE derlemesi Windows üzerinde yapılmalıdır.
+- Microsoft Defender/SmartScreen, kişisel olarak derlenen imzasız EXE için uyarı gösterebilir.
+- Yönetici olarak çalıştırma henüz varsayılan değildir. Gerektiğinde yalnızca onaylı ve
+  yönetici gerektiren işlemler için ayrıcalık yükseltmesi eklenmelidir.
+- API anahtarını EXE'ye gömmek güvenli değildir; uygulama dosyasından çıkarılabilir.
+- Python 3.15.2'de PyInstaller veya ses paketlerinin uyumluluk hatası çıkarması halinde
+  Python 3.13 ile ayrı bir sanal ortamda derleme yapmak daha güvenilir olabilir.
