@@ -151,15 +151,9 @@ class HunHaxDoctor:
         ).pack(pady=(0, 28))
 
         menu_items = [
-            ("KARAOĞLAN ASİSTAN", self.open_jarvis),
-            ("ANA PANEL", self.show_dashboard),
+            ("PC DOKTORU ANA PANEL", self.show_dashboard),
             ("SİSTEM TEŞHİSİ", self.show_diagnostics),
-            ("AI DOKTOR", self.show_ai),
-            ("KARAOĞLAN SESLİ SOHBET", self.open_voice_chat),
-            ("GÜNCELLEME MERKEZİ", self.open_update_center),
-            ("RAPORLAR", self.show_reports),
-            ("AKILLI OPTİMİZASYON", self.open_optimizer),
-            ("SİSTEM KONTROLÜ", self.show_system_controls),
+            ("ONARIM RAPORLARI", self.show_reports),
         ]
         for label, command in menu_items:
             tk.Button(
@@ -172,12 +166,12 @@ class HunHaxDoctor:
 
         tk.Frame(sidebar, bg="#2b4050", height=1).pack(fill="x", padx=18, pady=18)
         tk.Label(
-            sidebar, text="ÇALIŞMA MODU: SALT OKUNUR",
+            sidebar, text="ÇALIŞMA MODU: TEŞHİS + GÜVENLİ ONARIM",
             bg=SIDEBAR, fg=GREEN, font=("Segoe UI", 8, "bold"),
             wraplength=205, justify="left"
         ).pack(anchor="w", padx=18)
         tk.Label(
-            sidebar, text="Bu sürüm Windows ayarlarını değiştirmez.",
+            sidebar, text="Yalnızca izinli Windows bakım komutları çalıştırılır.",
             bg=SIDEBAR, fg=MUTED, font=("Segoe UI", 8),
             wraplength=205, justify="left"
         ).pack(anchor="w", padx=18, pady=(8, 0))
@@ -212,6 +206,8 @@ class HunHaxDoctor:
         actions.pack(fill="x", pady=(0, 12))
         self.scan_button = self._button(actions, "TAM SİSTEM TARAMASI", self.start_scan, CYAN, BG)
         self.scan_button.pack(side="left", padx=(0, 8))
+        self.repair_button = self._button(actions, "OTOMATİK ONARIMI BAŞLAT", self.start_auto_repair, GREEN, BG)
+        self.repair_button.pack(side="left", padx=8)
         self.ai_button = self._button(actions, "GROQ İLE ANALİZ ET", self.start_ai, GREEN, BG)
         self.ai_button.pack(side="left", padx=8)
         self.save_button = self._button(actions, "RAPORU KAYDET", self.save_report, PANEL_ALT, TEXT)
@@ -328,6 +324,8 @@ class HunHaxDoctor:
                     self._on_scan_done(payload)
                 elif kind == "ai_done":
                     self._on_ai_done(payload)
+                elif kind == "repair_done":
+                    self._on_repair_done(payload)
                 elif kind == "error":
                     self._set_status("İŞLEM TAMAMLANAMADI", RED)
                     messagebox.showerror("HUNHAX PC DOKTORU", payload)
@@ -335,6 +333,7 @@ class HunHaxDoctor:
                     self.busy = payload
                     state = "disabled" if payload else "normal"
                     self.scan_button.config(state=state)
+                    self.repair_button.config(state=state)
                     self.ai_button.config(state=state)
         except queue.Empty:
             pass
@@ -358,6 +357,60 @@ class HunHaxDoctor:
             return
         self.events.put(("busy", True))
         threading.Thread(target=target, daemon=True).start()
+
+    def start_auto_repair(self):
+        from repair_engine import is_admin
+
+        if not is_admin():
+            messagebox.showwarning(
+                "Yönetici izni gerekli",
+                "Windows sistem dosyalarını onarmak için uygulamayı Yönetici olarak açmalısın.\n\n"
+                "CMD'yi Yönetici olarak açıp proje klasöründe şu komutu çalıştır:\n"
+                "py main.py"
+            )
+            return
+
+        approved = messagebox.askyesno(
+            "Otomatik Windows onarımı",
+            "HUNHAX şu sabit işlemleri sırayla çalıştıracak:\n\n"
+            "1. DISM /Online /Cleanup-Image /RestoreHealth\n"
+            "2. SFC /scannow\n"
+            "3. CHKDSK C: /scan (çevrimiçi tarama)\n\n"
+            "İşlem birkaç dakika veya daha uzun sürebilir. Bilgisayarını kapatma. "
+            "Kişisel dosyalar silinmez; yine de önemli dosyalarının yedeğini almış ol.\n\n"
+            "Başlatılsın?"
+        )
+        if approved:
+            self._start_worker(self._run_auto_repair)
+
+    def _run_auto_repair(self):
+        try:
+            from repair_engine import run_automatic_repairs, save_repair_report
+
+            self.events.put(("status", ("GÜVENLİ WINDOWS ONARIMI ÇALIŞIYOR...", YELLOW)))
+            report = run_automatic_repairs(
+                progress=lambda label: self.events.put(("status", (label.upper(), YELLOW)))
+            )
+            report_path = save_repair_report(report, REPORT_DIR)
+            report["report_path"] = str(report_path)
+            self.events.put(("repair_done", report))
+        except Exception as exc:
+            self.events.put(("error", "Otomatik onarım başarısız: " + str(exc)))
+            self.events.put(("busy", False))
+
+    def _on_repair_done(self, report):
+        self.events.put(("busy", False))
+        self._set_status("ONARIM TAMAMLANDI" if report.get("success") else "ONARIM KISMEN TAMAMLANDI / HATA VAR", GREEN if report.get("success") else YELLOW)
+        lines = ["", "HUNHAX OTOMATİK ONARIM RAPORU", "Zaman: " + report.get("created_at", ""), "Sonuç: " + ("BAŞARILI" if report.get("success") else "TAMAMLANAMADI / KISMİ")]
+        for step in report.get("steps", []):
+            lines.append(("[OK] " if step.get("success") else "[HATA] ") + step.get("label", "İşlem") + " | çıkış kodu: " + str(step.get("returncode")))
+            output = step.get("output", "").strip()
+            if output:
+                lines.append(output[-1800:])
+        lines += ["", "Rapor dosyası: " + report.get("report_path", "kaydedilemedi")]
+        self._append(self.overview_text, "\n".join(lines))
+        self.notebook.select(self.overview_tab)
+        messagebox.showinfo("HUNHAX PC DOKTORU", ("Onarım adımları tamamlandı. Sonuçları kontrol et." if report.get("success") else "Bazı onarım adımları başarısız oldu veya tamamlanamadı. Raporu incele.") + "\n\n" + report.get("report_path", ""))
 
     def start_scan(self):
         if not psutil:
