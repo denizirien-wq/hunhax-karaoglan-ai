@@ -1,36 +1,33 @@
-HUNHAX PC DOKTORU AI — EXE oluşturma
+HUNHAX PC DOKTORU 0.5.0 — EXE oluşturma
 
-ÖNERİLEN: ONEDIR (daha kolay hata ayıklama ve ses kütüphanelerinde daha az sorun)
-1. Python kurulu bilgisayarda proje klasörünü aç.
-2. build_exe.bat dosyasına çift tıkla veya PowerShell'de:
-   .\build_exe.bat
+ÖNERİLEN: ONEDIR
+1. Windows üzerinde proje klasörünü aç.
+2. build_exe.bat dosyasına çift tıkla.
 3. EXE şu konumda oluşur:
    dist\HUNHAX_PC_DOKTORU\HUNHAX_PC_DOKTORU.exe
-4. Dağıtırken EXE'nin bulunduğu klasörün tamamını paylaş. Sadece EXE'yi kopyalama.
+4. Dağıtırken EXE'nin bulunduğu klasörün tamamını kopyala.
+5. Windows onarımı için uygulamayı Yönetici olarak çalıştır.
 
 TEK DOSYA:
 build_exe_onefile.bat çalıştır. Sonuç:
 dist\HUNHAX_PC_DOKTORU.exe
-Tek dosya açılışı daha yavaş olabilir ve bazı ses sürücüsü/kütüphane sorunları
-onedir'e göre daha zor teşhis edilir.
 
-API ANAHTARLARI:
-Anahtarları EXE içine gömme. Her bilgisayarda kullanıcı ortam değişkeni olarak tanımla:
-setx GROQ_API_KEY "GROQ_ANAHTARIN"
-setx GEMINI_API_KEY "GEMINI_ANAHTARIN"
-İsteğe bağlı:
-setx GEMINI_LIVE_MODEL "gemini-2.5-flash-native-audio-preview-12-2025"
-Ardından Windows oturumunu veya uygulamayı yeniden başlat.
+GEREKSİNİMLER:
+- Windows 10/11
+- Python py launcher
+- requirements.txt ve requirements-dev.txt içindeki paketler
 
-VERİLER:
-Teşhis raporları şu klasöre yazılır:
+ONARIM:
+Uygulama DISM RestoreHealth, SFC /scannow ve CHKDSK C: /scan komutlarını
+yalnızca kullanıcı onayından sonra çalıştırır. Onarım akışı yönetici izni ister.
+CHKDSK yalnızca çevrimiçi tarama yapar; /f ve /r kullanılmaz.
+
+RAPORLAR:
 %LOCALAPPDATA%\HUNHAX_PC_DOKTORU\reports
 
-NOTLAR:
+GÜVENLİK:
+- Kayıt defteri temizliği, sürücü kaldırma, servis kapatma, biçimlendirme
+  veya kişisel dosya silme otomatik yapılmaz.
 - EXE derlemesi Windows üzerinde yapılmalıdır.
-- Microsoft Defender/SmartScreen, kişisel olarak derlenen imzasız EXE için uyarı gösterebilir.
-- Yönetici olarak çalıştırma henüz varsayılan değildir. Gerektiğinde yalnızca onaylı ve
-  yönetici gerektiren işlemler için ayrıcalık yükseltmesi eklenmelidir.
-- API anahtarını EXE'ye gömmek güvenli değildir; uygulama dosyasından çıkarılabilir.
-- Python 3.15.2'de PyInstaller veya ses paketlerinin uyumluluk hatası çıkarması halinde
-  Python 3.13 ile ayrı bir sanal ortamda derleme yapmak daha güvenilir olabilir.
+- Microsoft Defender/SmartScreen imzasız EXE için uyarı gösterebilir.
+- Derleme ve testler gerçek Windows onarımının başarı garantisi değildir.
