@@ -4,23 +4,23 @@ chcp 65001 >nul
 title HUNHAX PC DOKTORU - EXE BUILD
 
 echo ==========================================
-echo   HUNHAX PC DOKTORU AI - EXE OLUSTURUCU
+echo   HUNHAX PC DOKTORU 0.5.0 - EXE OLUSTURUCU
 echo ==========================================
 echo.
 
-where python >nul 2>nul
+where py >nul 2>nul
 if errorlevel 1 (
-    echo Python bulunamadi. Python kurulumunu ve PATH ayarini kontrol et.
+    echo Python py launcher bulunamadi.
     pause
     exit /b 1
 )
 
 echo [1/4] Paketler kuruluyor...
-python -m pip install --upgrade pip
+py -m pip install --upgrade pip
 if errorlevel 1 goto :error
-python -m pip install -r requirements.txt
+py -m pip install -r requirements.txt
 if errorlevel 1 goto :error
-python -m pip install pyinstaller
+py -m pip install -r requirements-dev.txt
 if errorlevel 1 goto :error
 
 echo.
@@ -31,19 +31,14 @@ if exist HUNHAX_PC_DOKTORU.spec del /q HUNHAX_PC_DOKTORU.spec
 
 echo.
 echo [3/4] EXE derleniyor...
-python -m PyInstaller ^
+py -m PyInstaller ^
  --noconfirm ^
  --clean ^
  --windowed ^
  --onedir ^
  --name HUNHAX_PC_DOKTORU ^
- --hidden-import voice_chat ^
+ --hidden-import repair_engine ^
  --hidden-import advanced_diagnostics ^
- --hidden-import system_controls ^
- --collect-all google.genai ^
- --collect-all groq ^
- --collect-all sounddevice ^
- --collect-all numpy ^
  --collect-all psutil ^
  main.py
 
@@ -55,7 +50,7 @@ echo EXE konumu:
 echo dist\HUNHAX_PC_DOKTORU\HUNHAX_PC_DOKTORU.exe
 echo.
 echo Dagitmak icin EXE ile birlikte dist\HUNHAX_PC_DOKTORU klasorunun
-echo TAMAMINI kopyala. Sadece EXE dosyasini ayirma.
+echo TAMAMINI kopyala. Yonetici olarak calistir.
 echo.
 pause
 exit /b 0
@@ -65,5 +60,3 @@ echo.
 echo DERLEME BASARISIZ. Yukaridaki hata mesajini kontrol et.
 pause
 exit /b 1
-
-REM optimizer.py is imported by main.py and is bundled automatically by PyInstaller.
