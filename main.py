@@ -27,7 +27,7 @@ except ImportError:
 
 
 APP_NAME = "HUNHAX KARAOĞLAN AI"
-APP_VERSION = "JARVIS-0.1"
+APP_VERSION = "0.5.0
 # Keep user data outside the PyInstaller temporary extraction directory.
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
