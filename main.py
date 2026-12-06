@@ -1,4 +1,4 @@
-# HUNHAX PC DOKTORU - v0.5.0
+# KARAOĞLAN - v0.5.0
 # Windows diagnostics + fixed, conservative automatic repair workflow.
 
 import os
@@ -19,15 +19,15 @@ try:
 except ImportError:
     psutil = None
 
-APP_NAME = "HUNHAX PC DOKTORU"
-APP_VERSION = "0.5.0"
+APP_NAME = "KARAOĞLAN"
+APP_VERSION = "0.6.0"
 # Keep user data outside the PyInstaller temporary extraction directory.
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
 else:
     APP_DIR = Path(__file__).resolve().parent
 
-USER_DATA_DIR = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "HUNHAX_PC_DOKTORU"
+USER_DATA_DIR = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "KARAOGLAN"
 REPORT_DIR = USER_DATA_DIR / "reports"
 REPORT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -80,10 +80,14 @@ def run_powershell_readonly(script, timeout=25):
     return parsed
 
 
-class HunHaxDoctor:
+class KaraoglanApp:
     def __init__(self, root):
         self.root = root
-        self.root.title(f"{APP_NAME} | v{(APP_DIR / 'VERSION').read_text(encoding='utf-8').strip()}")
+        try:
+            version_text = (APP_DIR / "VERSION").read_text(encoding="utf-8").strip()
+        except OSError:
+            version_text = APP_VERSION
+        self.root.title(f"{APP_NAME} | v{version_text}")
         self.root.geometry("1250x800")
         self.root.minsize(1050, 680)
         self.root.configure(bg=BG)
@@ -135,7 +139,7 @@ class HunHaxDoctor:
         sidebar.pack_propagate(False)
 
         tk.Label(
-            sidebar, text="HUNHAX", bg=SIDEBAR, fg=CYAN,
+            sidebar, text="KARAOĞLAN", bg=SIDEBAR, fg=CYAN,
             font=("Segoe UI", 25, "bold")
         ).pack(pady=(28, 0))
         tk.Label(
@@ -147,6 +151,10 @@ class HunHaxDoctor:
             ("PC DOKTORU ANA PANEL", self.show_dashboard),
             ("SİSTEM TEŞHİSİ", self.show_diagnostics),
             ("ONARIM RAPORLARI", self.show_reports),
+            ("KARAOĞLAN SESLİ ASİSTAN", self.open_voice_chat),
+            ("AKILLI OPTİMİZASYON", self.open_optimizer),
+            ("GÜNCELLEME MERKEZİ", self.open_update_center),
+            ("SİSTEM KONTROLLERİ", self.show_system_controls),
         ]
         for label, command in menu_items:
             tk.Button(
@@ -313,7 +321,7 @@ class HunHaxDoctor:
                     self._on_repair_done(payload)
                 elif kind == "error":
                     self._set_status("İŞLEM TAMAMLANAMADI", RED)
-                    messagebox.showerror("HUNHAX PC DOKTORU", payload)
+                    messagebox.showerror("KARAOĞLAN", payload)
                 elif kind == "busy":
                     self.busy = payload
                     state = "disabled" if payload else "normal"
@@ -356,7 +364,7 @@ class HunHaxDoctor:
 
         approved = messagebox.askyesno(
             "Otomatik Windows onarımı",
-            "HUNHAX şu sabit işlemleri sırayla çalıştıracak:\n\n"
+            "KARAOĞLAN şu sabit işlemleri sırayla çalıştıracak:\n\n"
             "1. DISM /Online /Cleanup-Image /RestoreHealth\n"
             "2. SFC /scannow\n"
             "3. CHKDSK C: /scan (çevrimiçi tarama)\n\n"
@@ -385,7 +393,7 @@ class HunHaxDoctor:
     def _on_repair_done(self, report):
         self.events.put(("busy", False))
         self._set_status("ONARIM TAMAMLANDI" if report.get("success") else "ONARIM KISMEN TAMAMLANDI / HATA VAR", GREEN if report.get("success") else YELLOW)
-        lines = ["", "HUNHAX OTOMATİK ONARIM RAPORU", "Zaman: " + report.get("created_at", ""), "Sonuç: " + ("BAŞARILI" if report.get("success") else "TAMAMLANAMADI / KISMİ")]
+        lines = ["", "KARAOĞLAN OTOMATİK ONARIM RAPORU", "Zaman: " + report.get("created_at", ""), "Sonuç: " + ("BAŞARILI" if report.get("success") else "TAMAMLANAMADI / KISMİ")]
         for step in report.get("steps", []):
             lines.append(("[OK] " if step.get("success") else "[HATA] ") + step.get("label", "İşlem") + " | çıkış kodu: " + str(step.get("returncode")))
             output = step.get("output", "").strip()
@@ -396,7 +404,7 @@ class HunHaxDoctor:
         lines += ["", "Rapor dosyası: " + report.get("report_path", "kaydedilemedi")]
         self._append(self.overview_text, "\n".join(lines))
         self.notebook.select(self.overview_tab)
-        messagebox.showinfo("HUNHAX PC DOKTORU", ("Onarım adımları tamamlandı. Sonuçları kontrol et." if report.get("success") else "Bazı onarım adımları başarısız oldu veya tamamlanamadı. Raporu incele.") + "\n\n" + report.get("report_path", ""))
+        messagebox.showinfo("KARAOĞLAN", ("Onarım adımları tamamlandı. Sonuçları kontrol et." if report.get("success") else "Bazı onarım adımları başarısız oldu veya tamamlanamadı. Raporu incele.") + "\n\n" + report.get("report_path", ""))
 
     def start_scan(self):
         if not psutil:
@@ -535,7 +543,7 @@ class HunHaxDoctor:
         system = report["system"]
         self._clear(self.overview_text)
         lines = [
-            f"HUNHAX PC DOKTORU AI — SÜRÜM {APP_VERSION}",
+            f"KARAOĞLAN AI — SÜRÜM {APP_VERSION}",
             f"Tarama zamanı: {report['created_at']}",
             "",
             "SİSTEM",
@@ -608,7 +616,7 @@ class HunHaxDoctor:
     def _show_advanced_result(self, data):
         self.advanced_report = data
         win = tk.Toplevel(self.root)
-        win.title("HUNHAX | Gelişmiş Donanım ve Windows Teşhisi")
+        win.title("KARAOĞLAN | Gelişmiş Donanım ve Windows Teşhisi")
         win.geometry("900x700")
         win.configure(bg=BG)
         tk.Label(win, text="GELİŞMİŞ SİSTEM TEŞHİSİ", bg=BG, fg=TEXT,
@@ -703,7 +711,7 @@ class HunHaxDoctor:
             from jarvis import JarvisWindow
             JarvisWindow(self.root)
         except Exception as exc:
-            messagebox.showerror("JARVIS açılamadı", str(exc))
+            messagebox.showerror("KARAOĞLAN açılamadı", str(exc))
 
     def open_optimizer(self):
         try:
@@ -713,8 +721,11 @@ class HunHaxDoctor:
             messagebox.showerror("Optimizasyon açılamadı", str(exc))
 
     def open_update_center(self):
-        from updater.ui import open_update_center
-        open_update_center(self.root, APP_DIR)
+        try:
+            from updater.ui import open_update_center
+            open_update_center(self.root, APP_DIR)
+        except Exception as exc:
+            messagebox.showerror("Güncelleme merkezi", "Güncelleme modülü henüz hazır değil.\\n\\n" + str(exc))
 
     def open_voice_chat(self):
         try:
@@ -730,7 +741,7 @@ class HunHaxDoctor:
         from system_controls import set_startup, startup_enabled, request_power_action
 
         win = tk.Toplevel(self.root)
-        win.title("HUNHAX - Sistem Kontrolü")
+        win.title("KARAOĞLAN - Sistem Kontrolü")
         win.geometry("620x500")
         win.configure(bg=BG)
         tk.Label(win, text="SİSTEM KONTROL MERKEZİ", bg=BG, fg=CYAN,
@@ -746,7 +757,7 @@ class HunHaxDoctor:
             except Exception as exc:
                 startup_var.set(startup_enabled())
                 messagebox.showerror("Ayar değiştirilemedi", str(exc), parent=win)
-        tk.Checkbutton(win, text="Windows açıldığında HUNHAX otomatik başlasın",
+        tk.Checkbutton(win, text="Windows açıldığında KARAOĞLAN otomatik başlasın",
                        variable=startup_var, command=toggle_startup, bg=BG, fg=TEXT,
                        selectcolor=PANEL, activebackground=BG, activeforeground=TEXT,
                        font=("Segoe UI", 10)).pack(anchor="w", padx=22, pady=12)
@@ -776,9 +787,9 @@ class HunHaxDoctor:
 
 def main():
     if sys.platform != "win32":
-        print("HUNHAX PC DOKTORU bu sürümde Windows için tasarlanmıştır.")
+        print("KARAOĞLAN bu sürümde Windows için tasarlanmıştır.")
     root = tk.Tk()
-    HunHaxDoctor(root)
+    KaraoglanApp(root)
     root.mainloop()
 
 
