@@ -354,13 +354,36 @@ class KaraoglanApp:
         from repair_engine import is_admin
 
         if not is_admin():
-            messagebox.showwarning(
+            approved_elevation = messagebox.askyesno(
                 "Yönetici izni gerekli",
-                "Windows sistem dosyalarını onarmak için uygulamayı Yönetici olarak açmalısın.\n\n"
-                "CMD'yi Yönetici olarak açıp proje klasöründe şu komutu çalıştır:\n"
-                "py main.py"
+                "Windows sistem dosyalarını onarmak için KARAOĞLAN yönetici izniyle yeniden başlatılmalı.\n\n"
+                "Windows izin penceresi (UAC) açılacak. Onaylıyor musun?"
             )
-            return
+            if not approved_elevation:
+                return
+            try:
+                import ctypes
+                if getattr(sys, "frozen", False):
+                    executable = sys.executable
+                    parameters = ""
+                else:
+                    executable = sys.executable
+                    parameters = '"' + str(Path(__file__).resolve()) + '"'
+                result = ctypes.windll.shell32.ShellExecuteW(
+                    None, "runas", executable, parameters, str(APP_DIR), 1
+                )
+                if result <= 32:
+                    raise OSError("Windows yönetici izni penceresini başlatamadı.")
+                self.root.destroy()
+                return
+            except Exception as exc:
+                messagebox.showerror(
+                    "Yönetici olarak başlatılamadı",
+                    "KARAOĞLAN yönetici izniyle yeniden açılamadı. "
+                    "Uygulamaya sağ tıklayıp 'Yönetici olarak çalıştır' seçeneğini kullan.\n\n"
+                    + str(exc)
+                )
+                return
 
         approved = messagebox.askyesno(
             "Otomatik Windows onarımı",
