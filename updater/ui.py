@@ -81,8 +81,9 @@ def open_update_center(parent, app_dir, current_version="0.6.0"):
                 release_url["value"] = url
                 win.after(0, lambda: show_result(data))
             except Exception as exc:
-                win.after(0, lambda: status.config(
-                    text="Güncelleme kontrol edilemedi: " + str(exc)[:180],
+                error_text = str(exc)[:180]
+                win.after(0, lambda error=error_text: status.config(
+                    text="Güncelleme kontrol edilemedi: " + error,
                     fg="#ff657a"))
         threading.Thread(target=worker, daemon=True).start()
 
