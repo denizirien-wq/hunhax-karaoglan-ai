@@ -1,4 +1,6 @@
-# HUNHAX PC DOKTORU
+# KARAOĞLAN
+
+KARAOĞLAN, Windows için sesli asistan, sistem teşhisi ve kontrollü bakım özelliklerini bir araya getirmeyi hedefleyen masaüstü yardımcı uygulamasıdır.
 
 Windows bilgisayarını taramak, Windows sistem dosyalarını güvenli ve kontrollü şekilde onarmak, işlem sonucunu doğrulamak ve raporlamak için geliştirilen masaüstü uygulaması.
 
@@ -7,7 +9,7 @@ Windows bilgisayarını taramak, Windows sistem dosyalarını güvenli ve kontro
 - CPU, RAM, disk ve Windows olay günlüklerini salt okunur olarak inceler.
 - Tek düğmeyle sabit onarım akışını başlatır: DISM RestoreHealth, SFC /scannow ve CHKDSK C: /scan.
 - Her komutun çıkış kodunu ve çıktısını kaydeder.
-- Onarım raporlarını `%LOCALAPPDATA%\HUNHAX_PC_DOKTORU\reports` klasörüne JSON olarak yazar.
+- Onarım raporlarını `%LOCALAPPDATA%\KARAOGLAN\reports` klasörüne JSON olarak yazar.
 - Yönetici izni yoksa onarım komutlarını çalıştırmaz.
 - Komutlar sabit izin listesinde; kullanıcı girdisi komut satırına eklenmez ve shell kullanımı kapalıdır.
 
