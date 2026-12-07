@@ -5,6 +5,7 @@ import threading
 import queue
 import tkinter as tk
 from tkinter import messagebox
+from tkinter import simpledialog
 
 try:
     import sounddevice as sd
@@ -56,6 +57,8 @@ class GeminiVoiceChat:
         )
         self._last_command_text = ""
         self._last_command_time = 0.0
+        from core.memory import MemoryStore
+        self.memory = MemoryStore()
         self._build()
         self.win.after(100, self._poll_ui)
 
@@ -89,6 +92,11 @@ class GeminiVoiceChat:
             bg="#813b4b", fg="white", relief="flat", padx=18, pady=11,
             font=("Segoe UI", 10, "bold"), state="disabled")
         self.stop_btn.pack(side="left", padx=6)
+        self.memory_btn = tk.Button(
+            controls, text="🧠 HAFIZA", command=self.show_memory,
+            bg=PANEL, fg=CYAN, relief="flat", padx=16, pady=11,
+            font=("Segoe UI", 10, "bold"))
+        self.memory_btn.pack(side="left", padx=6)
         self.transcript = tk.Text(
             self.win, bg=PANEL, fg=TEXT, insertbackground=TEXT,
             font=("Segoe UI", 10), wrap="word", relief="flat",
@@ -99,6 +107,48 @@ class GeminiVoiceChat:
             "Karaoğlan Türkçe konuşmanı dinler ve izinli PC komutlarını uygular.\\nÖrnek: Hesap makinesini aç, filmi durdur, sesi kıs, oyun modunu aç.\\n\\n"
             "Güvenlik: Riskli işlemler için açık onay gerekir."
         )
+    def show_memory(self):
+        """Yerel hafızayı görüntüle veya kullanıcı isteğiyle temizle."""
+        win = tk.Toplevel(self.win)
+        win.title("KARAOĞLAN — Yerel Hafıza")
+        win.geometry("650x500")
+        win.configure(bg=BG)
+        tk.Label(
+            win, text="YEREL KONUŞMA HAFIZASI", bg=BG, fg=CYAN,
+            font=("Segoe UI", 16, "bold")
+        ).pack(pady=(18, 4))
+        tk.Label(
+            win, text=f"{self.memory.count()} kayıt • Bu bilgisayarda SQLite ile saklanır",
+            bg=BG, fg=MUTED, font=("Segoe UI", 9)
+        ).pack(pady=(0, 12))
+        box = tk.Text(win, bg=PANEL, fg=TEXT, insertbackground=TEXT,
+                      font=("Segoe UI", 9), wrap="word", relief="flat",
+                      padx=12, pady=12)
+        box.pack(fill="both", expand=True, padx=16, pady=8)
+        for role, content in self.memory.recent(30):
+            label = "SEN" if role == "user" else "KARAOĞLAN"
+            box.insert("end", f"{label}: {content}\\n\\n")
+        box.config(state="disabled")
+        row = tk.Frame(win, bg=BG)
+        row.pack(fill="x", padx=16, pady=12)
+
+        def clear_memory():
+            if messagebox.askyesno(
+                "Hafızayı temizle",
+                "Kaydedilmiş tüm konuşma kayıtları bu bilgisayardan silinsin mi?",
+                parent=win
+            ):
+                self.memory.clear()
+                win.destroy()
+                self._write("[Yerel hafıza temizlendi.]")
+
+        tk.Button(row, text="HAFIZAYI TEMİZLE", command=clear_memory,
+                  bg="#813b4b", fg="white", relief="flat",
+                  padx=14, pady=9).pack(side="left")
+        tk.Button(row, text="KAPAT", command=win.destroy,
+                  bg=PANEL_ALT, fg=TEXT, relief="flat",
+                  padx=14, pady=9).pack(side="right")
+
     def _execute_voice_command(self, transcript):
         import time
         normalized = " ".join((transcript or "").lower().split())
@@ -111,6 +161,7 @@ class GeminiVoiceChat:
         self._last_command_text = normalized
         self._last_command_time = now
         self._write("KOMUT: " + transcript)
+        self.memory.add("user", transcript)
         try:
             self.command_executor.handle(transcript)
         except Exception as exc:
@@ -220,6 +271,13 @@ class GeminiVoiceChat:
             api_key=self.api_key,
             http_options={"api_version": "v1beta"}
         )
+        recent = self.memory.recent(10)
+        memory_context = ""
+        if recent:
+            memory_context = "\\n\\nSon konuşma bağlamı (yalnızca gerektiğinde kullan):\\n" + "\\n".join(
+                ("Kullanıcı: " if role == "user" else "Karaoğlan: ") + text
+                for role, text in recent
+            )
         config = {
             "response_modalities": ["AUDIO"],
             "input_audio_transcription": {},
@@ -232,6 +290,7 @@ class GeminiVoiceChat:
                 "Bilgisayar işlemlerini yalnızca uygulamanın izinli kontrollü araçları "
                 "üzerinden yap; dosya silme, uygulama kaldırma veya sistem ayarı "
                 "değiştirme için açık onay iste. API anahtarını isteme."
+                + memory_context
             ),
             "speech_config": {
                 "voice_config": {
@@ -396,6 +455,7 @@ class GeminiVoiceChat:
                     output_tx = getattr(content, "output_transcription", None)
                     if output_tx and getattr(output_tx, "text", None):
                         self._ui("text", "Gemini: " + output_tx.text)
+                        self.memory.add("assistant", output_tx.text)
         finally:
             playback_stop.set()
             worker.join(timeout=2.0)
