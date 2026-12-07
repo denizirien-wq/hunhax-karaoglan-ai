@@ -5,7 +5,6 @@ import threading
 import queue
 import tkinter as tk
 from tkinter import messagebox
-from tkinter import simpledialog
 
 try:
     import sounddevice as sd
@@ -104,7 +103,7 @@ class GeminiVoiceChat:
         self.transcript.pack(fill="both", expand=True, padx=18, pady=14)
         self._write(
             "Mikrofon listesinden doğru cihazı seçip Başlat düğmesine bas. "
-            "Karaoğlan Türkçe konuşmanı dinler ve izinli PC komutlarını uygular.\\nÖrnek: Hesap makinesini aç, filmi durdur, sesi kıs, oyun modunu aç.\\n\\n"
+            "Karaoğlan Türkçe konuşmanı dinler ve izinli PC komutlarını uygular.\nÖrnek: Hesap makinesini aç, filmi durdur, sesi kıs, oyun modunu aç.\n\n"
             "Güvenlik: Riskli işlemler için açık onay gerekir."
         )
     def show_memory(self):
@@ -127,7 +126,7 @@ class GeminiVoiceChat:
         box.pack(fill="both", expand=True, padx=16, pady=8)
         for role, content in self.memory.recent(30):
             label = "SEN" if role == "user" else "KARAOĞLAN"
-            box.insert("end", f"{label}: {content}\\n\\n")
+            box.insert("end", f"{label}: {content}\n\n")
         box.config(state="disabled")
         row = tk.Frame(win, bg=BG)
         row.pack(fill="x", padx=16, pady=12)
@@ -274,7 +273,7 @@ class GeminiVoiceChat:
         recent = self.memory.recent(10)
         memory_context = ""
         if recent:
-            memory_context = "\\n\\nSon konuşma bağlamı (yalnızca gerektiğinde kullan):\\n" + "\\n".join(
+            memory_context = "\n\nSon konuşma bağlamı (yalnızca gerektiğinde kullan):\n" + "\n".join(
                 ("Kullanıcı: " if role == "user" else "Karaoğlan: ") + text
                 for role, text in recent
             )
