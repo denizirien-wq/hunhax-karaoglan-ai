@@ -12,6 +12,7 @@ from tkinter import messagebox
 
 REPOSITORY = "denizirien-wq/hunhax-karaoglan-ai"
 RELEASE_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+COMMITS_API = f"https://api.github.com/repos/{REPOSITORY}/commits/main"
 
 
 def _version_tuple(value):
@@ -81,6 +82,39 @@ def open_update_center(parent, app_dir, current_version="0.6.0"):
                 release_url["value"] = url
                 win.after(0, lambda: show_result(data))
             except Exception as exc:
+                # A repository with no published GitHub Release returns HTTP 404
+                # from /releases/latest. Fall back to the latest main-branch commit
+                # so the update center explains the situation instead of showing
+                # a misleading connection error.
+                if getattr(exc, "code", None) == 404:
+                    try:
+                        request = urllib.request.Request(
+                            COMMITS_API,
+                            headers={"Accept": "application/vnd.github+json",
+                                     "User-Agent": "Karaoglan-Update-Checker"}
+                        )
+                        with urllib.request.urlopen(request, timeout=15) as response:
+                            commit = json.loads(response.read().decode("utf-8"))
+                        commit_data = commit.get("commit", {})
+                        message = (commit_data.get("message") or "Commit açıklaması yok").splitlines()[0]
+                        sha = (commit.get("sha") or "")[:12]
+                        date = (commit_data.get("committer", {}).get("date") or "Bilinmiyor")
+                        def show_no_release():
+                            status.config(
+                                text="GitHub bağlantısı çalışıyor; henüz yayınlanmış Release yok.",
+                                fg="#ffc857")
+                            details.configure(state="normal")
+                            details.delete("1.0", "end")
+                            details.insert("end", f"Kurulu sürüm: {current_version}\\n")
+                            details.insert("end", "GitHub Releases: Henüz yayın yok.\\n")
+                            details.insert("end", f"Son main commit: {sha}\\nTarih: {date}\\nAçıklama: {message}\\n\\n")
+                            details.insert("end", "Bu nedenle otomatik sürüm paketi indirilemiyor. Kaynak kodu GitHub deposundan güncelleyebilirsin.")
+                            details.configure(state="disabled")
+                            release_url["value"] = f"https://github.com/{REPOSITORY}"
+                        win.after(0, show_no_release)
+                        return
+                    except Exception as fallback_exc:
+                        exc = fallback_exc
                 error_text = str(exc)[:180]
                 win.after(0, lambda error=error_text: status.config(
                     text="Güncelleme kontrol edilemedi: " + error,
