@@ -5,6 +5,7 @@ import threading
 import queue
 import tkinter as tk
 from tkinter import messagebox
+from pathlib import Path
 
 try:
     import sounddevice as sd
@@ -58,17 +59,35 @@ class GeminiVoiceChat:
         self._last_command_time = 0.0
         from core.memory import MemoryStore
         self.memory = MemoryStore()
+        self.avatar_photo = None
         self._build()
         self.win.after(100, self._poll_ui)
 
     def _build(self):
-        tk.Label(self.win, text="KARAOĞLAN", bg=BG, fg=CYAN,
-                 font=("Segoe UI", 23, "bold")).pack(pady=(22, 3))
-        tk.Label(self.win, text="Türkçe sesli asistan • Gemini Live altyapısı",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 10)).pack(pady=(0, 14))
+        tk.Label(self.win, text="HUNHAX KARAOĞLAN", bg=BG, fg=CYAN,
+                 font=("Segoe UI", 23, "bold")).pack(pady=(14, 2))
+        tk.Label(self.win, text="Boa Hancock karakter arayüzü • Türkçe sesli asistan",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 10)).pack(pady=(0, 8))
+        hero = tk.Frame(self.win, bg=BG)
+        hero.pack(fill="x", padx=18, pady=(2, 4))
+        self.avatar_label = tk.Label(
+            hero, text="BOA HANCOCK\n\nKarakter görseli bekleniyor\nassets/boa_hancock.png",
+            bg=PANEL, fg=CYAN, font=("Segoe UI", 11, "bold"),
+            justify="center", width=27, height=12
+        )
+        self.avatar_label.pack(side="left", padx=(0, 16), pady=4)
+        bio = tk.Frame(hero, bg=BG)
+        bio.pack(side="left", fill="both", expand=True)
+        tk.Label(bio, text="BOA HANCOCK", bg=BG, fg=CYAN,
+                 font=("Segoe UI", 16, "bold")).pack(anchor="w", pady=(12, 5))
+        tk.Label(bio, text="KARAOĞLAN'ın yeni masaüstü karakteri",
+                 bg=BG, fg=TEXT, font=("Segoe UI", 10)).pack(anchor="w")
+        tk.Label(bio, text="• Eski karakter alanı yerine yeni portre\n• Konuşma durumu göstergesi\n• Yerel hafıza ve Gemini Live korunur",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 9), justify="left").pack(anchor="w", pady=10)
+        self._load_boa_portrait()
         self.status = tk.Label(self.win, text="Bağlantı bekleniyor", bg=BG,
                                fg=MUTED, font=("Segoe UI", 10, "bold"))
-        self.status.pack(pady=5)
+        self.status.pack(pady=4)
         mic_row = tk.Frame(self.win, bg=BG)
         mic_row.pack(fill="x", padx=22, pady=(4, 2))
         tk.Label(mic_row, text="Mikrofon:", bg=BG, fg=MUTED,
@@ -106,6 +125,30 @@ class GeminiVoiceChat:
             "Karaoğlan Türkçe konuşmanı dinler ve izinli PC komutlarını uygular.\nÖrnek: Hesap makinesini aç, filmi durdur, sesi kıs, oyun modunu aç.\n\n"
             "Güvenlik: Riskli işlemler için açık onay gerekir."
         )
+    def _load_boa_portrait(self):
+        """Load Boa Hancock portrait from assets/boa_hancock.png."""
+        portrait = Path(__file__).resolve().parent / "assets" / "boa_hancock.png"
+        if not portrait.is_file():
+            return
+        try:
+            try:
+                from PIL import Image, ImageTk
+                image = Image.open(portrait).convert("RGBA")
+                image.thumbnail((220, 280))
+                self.avatar_photo = ImageTk.PhotoImage(image)
+            except ImportError:
+                self.avatar_photo = tk.PhotoImage(file=str(portrait))
+                factor = max(1, (self.avatar_photo.width() + 219) // 220,
+                             (self.avatar_photo.height() + 279) // 280)
+                if factor > 1:
+                    self.avatar_photo = self.avatar_photo.subsample(factor, factor)
+            self.avatar_label.configure(image=self.avatar_photo, text="", width=0, height=0)
+        except Exception as exc:
+            self.avatar_label.configure(
+                text="BOA HANCOCK\n\nGörsel yüklenemedi:\n" + str(exc)[:120],
+                image=""
+            )
+
     def show_memory(self):
         """Yerel hafızayı görüntüle veya kullanıcı isteğiyle temizle."""
         win = tk.Toplevel(self.win)
