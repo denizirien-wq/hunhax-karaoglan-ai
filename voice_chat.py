@@ -126,10 +126,10 @@ class GeminiVoiceChat:
         box.pack(fill="both", expand=True, padx=16, pady=8)
         facts = self.memory.facts(50)
         if facts:
-            box.insert("end", "HATIRLANAN BİLGİLER\\n" + "—" * 28 + "\\n")
+            box.insert("end", "HATIRLANAN BİLGİLER\n" + "—" * 28 + "\n")
             for (fact,) in reversed(facts):
-                box.insert("end", "• " + fact + "\\n")
-            box.insert("end", "\\nSON KONUŞMALAR\\n" + "—" * 28 + "\\n")
+                box.insert("end", "• " + fact + "\n")
+            box.insert("end", "\nSON KONUŞMALAR\n" + "—" * 28 + "\n")
         for role, content in self.memory.recent(30):
             label = "SEN" if role == "user" else "KARAOĞLAN"
             box.insert("end", f"{label}: {content}\n\n")
@@ -140,7 +140,7 @@ class GeminiVoiceChat:
         def clear_memory():
             if messagebox.askyesno(
                 "Hafızayı temizle",
-                "Kaydedilmiş tüm konuşma kayıtları bu bilgisayardan silinsin mi?",
+                "Kaydedilmiş konuşmalar ve hatırlanan bilgiler bu bilgisayardan silinsin mi?",
                 parent=win
             ):
                 self.memory.clear()
@@ -308,11 +308,11 @@ class GeminiVoiceChat:
         saved_facts = self.memory.facts(30)
         memory_context = ""
         if saved_facts:
-            memory_context += "\\n\\nKullanıcının açıkça hatırlamamı istediği bilgiler:\\n" + "\\n".join(
+            memory_context += "\n\nKullanıcının açıkça hatırlamamı istediği bilgiler:\n" + "\n".join(
                 "• " + fact for (fact,) in reversed(saved_facts)
             )
         if recent:
-            memory_context = "\n\nSon konuşma bağlamı (yalnızca gerektiğinde kullan):\n" + "\n".join(
+            memory_context += "\n\nSon konuşma bağlamı (yalnızca gerektiğinde kullan):\n" + "\n".join(
                 ("Kullanıcı: " if role == "user" else "Karaoğlan: ") + text
                 for role, text in recent
             )
