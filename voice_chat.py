@@ -124,6 +124,12 @@ class GeminiVoiceChat:
                       font=("Segoe UI", 9), wrap="word", relief="flat",
                       padx=12, pady=12)
         box.pack(fill="both", expand=True, padx=16, pady=8)
+        facts = self.memory.facts(50)
+        if facts:
+            box.insert("end", "HATIRLANAN BİLGİLER\\n" + "—" * 28 + "\\n")
+            for (fact,) in reversed(facts):
+                box.insert("end", "• " + fact + "\\n")
+            box.insert("end", "\\nSON KONUŞMALAR\\n" + "—" * 28 + "\\n")
         for role, content in self.memory.recent(30):
             label = "SEN" if role == "user" else "KARAOĞLAN"
             box.insert("end", f"{label}: {content}\n\n")
@@ -161,6 +167,34 @@ class GeminiVoiceChat:
         self._last_command_time = now
         self._write("KOMUT: " + transcript)
         self.memory.add("user", transcript)
+
+        # Explicit voice commands manage durable facts locally, without sending
+        # the requested memory mutation to the AI provider.
+        remember_prefixes = ("bunu hatırla", "şunu hatırla", "hatırla")
+        forget_prefixes = ("bunu unut", "şunu unut", "unut")
+        for prefix in remember_prefixes:
+            if normalized == prefix or normalized.startswith(prefix + " ") or normalized.startswith(prefix + ":"):
+                fact = transcript[len(prefix):].lstrip(" :,-")
+                if not fact:
+                    self._write("KARAOĞLAN: Hatırlamamı istediğin bilgiyi de söyle. Örnek: Bunu hatırla: Ben Python öğreniyorum.")
+                elif self.memory.save_fact(fact):
+                    self._write("KARAOĞLAN: Tamam, bunu yerel hafızama kaydettim: " + fact)
+                else:
+                    self._write("KARAOĞLAN: Bu bilgi zaten hafızamda kayıtlı.")
+                return
+        for prefix in forget_prefixes:
+            if normalized == prefix or normalized.startswith(prefix + " ") or normalized.startswith(prefix + ":"):
+                phrase = transcript[len(prefix):].lstrip(" :,-")
+                if not phrase:
+                    self._write("KARAOĞLAN: Unutmamı istediğin bilgiyi belirt. Örnek: Bunu unut: Python öğreniyorum.")
+                else:
+                    deleted = self.memory.forget_fact(phrase)
+                    if deleted:
+                        self._write(f"KARAOĞLAN: Tamam, eşleşen {deleted} hafıza kaydını sildim.")
+                    else:
+                        self._write("KARAOĞLAN: Bu ifadeyle eşleşen kayıt bulamadım.")
+                return
+
         try:
             self.command_executor.handle(transcript)
         except Exception as exc:
@@ -271,7 +305,12 @@ class GeminiVoiceChat:
             http_options={"api_version": "v1beta"}
         )
         recent = self.memory.recent(10)
+        saved_facts = self.memory.facts(30)
         memory_context = ""
+        if saved_facts:
+            memory_context += "\\n\\nKullanıcının açıkça hatırlamamı istediği bilgiler:\\n" + "\\n".join(
+                "• " + fact for (fact,) in reversed(saved_facts)
+            )
         if recent:
             memory_context = "\n\nSon konuşma bağlamı (yalnızca gerektiğinde kullan):\n" + "\n".join(
                 ("Kullanıcı: " if role == "user" else "Karaoğlan: ") + text
