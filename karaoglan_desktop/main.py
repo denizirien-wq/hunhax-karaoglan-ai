@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import platform
 import queue
 import subprocess
@@ -8,11 +9,19 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+from dotenv import load_dotenv
 import psutil
 import pyttsx3
 import sounddevice as sd
 import speech_recognition as sr
 
+
+# Load private settings from karaoglan_desktop/.env.
+load_dotenv()
+
+# Generic key slot. The provider-specific integration can use this after
+# the service/API is identified. Never hard-code secrets in this file.
+API_KEY = os.getenv("API_KEY", "").strip()
 
 APP_ALLOWLIST = {
     "not defteri": ["notepad.exe"],
@@ -38,6 +47,7 @@ class Karaoglan:
         self._build_ui()
         self.root.after(100, self._process_events)
         self._log("KARAOĞLAN hazır. Dinlemeyi başlat düğmesine basabilirsiniz.")
+        self._log("Özel API anahtarı: " + ("yüklendi" if API_KEY else "tanımlanmadı"))
         self._speak("Merhaba. Ben Karaoğlan. Size nasıl yardımcı olabilirim?")
 
     def _build_ui(self) -> None:
@@ -115,7 +125,6 @@ class Karaoglan:
         try:
             self.events.put(("log", "Mikrofon hazır; konuşabilirsiniz."))
             while not self.stop_event.is_set():
-                # PyAudio bağımlılığını kullanmadan mikrofondan kısa ses parçaları al.
                 recording = sd.rec(
                     int(4 * SAMPLE_RATE),
                     samplerate=SAMPLE_RATE,
@@ -190,3 +199,7 @@ def main() -> None:
     app = Karaoglan(root)
     root.protocol("WM_DELETE_WINDOW", app.close)
     root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
