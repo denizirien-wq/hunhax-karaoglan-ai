@@ -5,6 +5,7 @@ import os
 import platform
 import queue
 import subprocess
+import sys
 import threading
 from pathlib import Path
 import tkinter as tk
@@ -43,8 +44,9 @@ class Karaoglan:
         self.listening = False
         self.stop_event = threading.Event()
         self.recognizer = sr.Recognizer()
-        self.engine = pyttsx3.init()
-        self.engine.setProperty("rate", 175)
+        self.tts_queue: queue.Queue[str | None] = queue.Queue()
+        self.tts_thread = threading.Thread(target=self._tts_loop, daemon=True)
+        self.tts_thread.start()
         self._build_ui()
         self.root.after(100, self._process_events)
         self._log("KARAOĞLAN hazır. Dinlemeyi başlat düğmesine basabilirsiniz.")
@@ -83,14 +85,28 @@ class Karaoglan:
         self.output.configure(state="disabled")
 
     def _speak(self, text: str) -> None:
-        self._log("KARAOĞLAN: " + text)
-        def worker() -> None:
+        # All speech is serialized on one dedicated thread. pyttsx3 does not
+        # support concurrent runAndWait() calls from multiple threads.
+        self.events.put(("speak_log", text))
+        self.tts_queue.put(text)
+
+    def _tts_loop(self) -> None:
+        try:
+            engine = pyttsx3.init()
+            engine.setProperty("rate", 175)
+        except Exception as exc:
+            self.events.put(("log", f"Ses motoru başlatılamadı: {exc}"))
+            return
+
+        while True:
+            text = self.tts_queue.get()
+            if text is None:
+                break
             try:
-                self.engine.say(text)
-                self.engine.runAndWait()
+                engine.say(text)
+                engine.runAndWait()
             except Exception as exc:
                 self.events.put(("log", f"Sesli yanıt kullanılamadı: {exc}"))
-        threading.Thread(target=worker, daemon=True).start()
 
     def _process_events(self) -> None:
         try:
@@ -103,6 +119,8 @@ class Karaoglan:
                     self.status.set(value)
                 elif kind == "listen_button":
                     self.listen_button.configure(state="normal")
+                elif kind == "speak_log":
+                    self._log("KARAOĞLAN: " + value)
                 else:
                     self._log(value)
         except queue.Empty:
@@ -132,8 +150,22 @@ class Karaoglan:
                 if check.returncode == 0:
                     message = output or "GitHub ile eşitlendi. Zaten güncelsiniz."
                     self.events.put(("log", message))
-                    self.events.put(("status", "Durum: Güncelleme kontrolü tamamlandı"))
-                    self.events.put(("log", "Yeni kod geldiyse uygulamayı kapatıp yeniden açın."))
+                    # Install dependencies with the exact Python interpreter
+                    # running this app (including NumPy for sounddevice).
+                    requirements = repo_root / "karaoglan_desktop" / "requirements.txt"
+                    install = subprocess.run(
+                        [sys.executable, "-m", "pip", "install", "-r", str(requirements)],
+                        capture_output=True, text=True, encoding="utf-8",
+                        errors="replace", timeout=300, check=False,
+                    )
+                    if install.returncode == 0:
+                        self.events.put(("log", "Python paketleri başarıyla kontrol edildi/güncellendi."))
+                        self.events.put(("status", "Durum: Güncelleme tamamlandı"))
+                        self.events.put(("log", "Yeni kod geldiyse uygulamayı kapatıp yeniden açın."))
+                    else:
+                        detail = (install.stderr or install.stdout or "pip bilinmeyen hata verdi").strip()
+                        self.events.put(("log", "Paket kurulumu başarısız: " + detail[-1800:]))
+                        self.events.put(("status", "Durum: Paket kurulumu başarısız"))
                 else:
                     detail = error or output or f"Git hata kodu: {check.returncode}"
                     self.events.put(("log", "GitHub güncellemesi başarısız: " + detail))
@@ -232,6 +264,7 @@ class Karaoglan:
 
     def close(self) -> None:
         self.stop_event.set()
+        self.tts_queue.put(None)
         self.root.destroy()
 
 
