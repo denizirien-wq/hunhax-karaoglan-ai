@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ctypes
 import datetime as dt
 import os
 import platform
@@ -46,11 +47,13 @@ class Karaoglan:
         self.listening = False
         self.stop_event = threading.Event()
         self.recognizer = sr.Recognizer()
-        self.tts_queue: queue.Queue[str | None] = queue.Queue()
-        self.tts_thread = threading.Thread(target=self._tts_loop, daemon=True)
-        self.tts_thread.start()
+        self.launched_apps: dict[str, list[subprocess.Popen]] = {}
+        self.engine = None
+        self.tts_queue: queue.Queue[str] = queue.Queue()
         self._build_ui()
+        self._init_tts()
         self.root.after(100, self._process_events)
+        self.root.after(150, self._process_tts)
         self._log("KARAOĞLAN hazır. Dinlemeyi başlat düğmesine basabilirsiniz.")
         self._log("Özel API anahtarı: " + ("yüklendi" if API_KEY else "tanımlanmadı"))
         if not API_KEY:
@@ -88,29 +91,42 @@ class Karaoglan:
         self.output.see("end")
         self.output.configure(state="disabled")
 
+    def _init_tts(self) -> None:
+        try:
+            # Keep SAPI5/COM speech on Tk's main thread on Windows.
+            self.engine = pyttsx3.init()
+            self.engine.setProperty("rate", 175)
+            voices = self.engine.getProperty("voices")
+            turkish_voice = next(
+                (voice for voice in voices
+                 if "tr" in (voice.id + " " + voice.name).lower()
+                 or "turk" in (voice.id + " " + voice.name).lower()),
+                None,
+            )
+            if turkish_voice:
+                self.engine.setProperty("voice", turkish_voice.id)
+                self._log("Türkçe ses bulundu: " + turkish_voice.name)
+            else:
+                self._log("Türkçe Windows sesi bulunamadı; varsayılan ses kullanılacak.")
+        except Exception as exc:
+            self.engine = None
+            self._log(f"Ses motoru başlatılamadı: {exc}")
+
     def _speak(self, text: str) -> None:
-        # All speech is serialized on one dedicated thread. pyttsx3 does not
-        # support concurrent runAndWait() calls from multiple threads.
         self.events.put(("speak_log", text))
         self.tts_queue.put(text)
 
-    def _tts_loop(self) -> None:
-        try:
-            engine = pyttsx3.init()
-            engine.setProperty("rate", 175)
-        except Exception as exc:
-            self.events.put(("log", f"Ses motoru başlatılamadı: {exc}"))
-            return
-
-        while True:
-            text = self.tts_queue.get()
-            if text is None:
-                break
+    def _process_tts(self) -> None:
+        # Speak sequentially on the GUI/main thread to avoid SAPI5's
+        # "run loop already started" and COM-thread problems.
+        if self.engine is not None and not self.tts_queue.empty():
             try:
-                engine.say(text)
-                engine.runAndWait()
+                text = self.tts_queue.get_nowait()
+                self.engine.say(text)
+                self.engine.runAndWait()
             except Exception as exc:
-                self.events.put(("log", f"Sesli yanıt kullanılamadı: {exc}"))
+                self._log(f"Sesli yanıt kullanılamadı: {exc}")
+        self.root.after(150, self._process_tts)
 
     def _process_events(self) -> None:
         try:
@@ -240,10 +256,24 @@ class Karaoglan:
         if "sistem durum" in text or "bilgisayar durumu" in text:
             self._system_status()
             return
+
+        # Close only applications that this assistant itself launched.
+        close_words = ("kapat", "kapatır mısın", "kapatir misin", "sonlandır")
+        if any(word in text for word in close_words):
+            matched = next((label for label in APP_ALLOWLIST if label in text), None)
+            if matched is None and any(term in text for term in ("uygulamayı", "uygulamayi", "pencereyi", "açık programı", "acik programi")):
+                matched = next(iter(self.launched_apps), None)
+            if matched:
+                self._close_launched_app(matched)
+            else:
+                self._speak("Kapatabileceğim, benim açtığım bir uygulama bulamadım. Örneğin Not Defterini kapat diyebilirsiniz.")
+            return
+
         for label, command in APP_ALLOWLIST.items():
             if label in text or (label == "hesap makinesi" and "hesapla" in text):
                 try:
-                    subprocess.Popen(command, shell=False)
+                    process = subprocess.Popen(command, shell=False)
+                    self.launched_apps.setdefault(label, []).append(process)
                     self._speak(label.title() + " açılıyor.")
                 except OSError as exc:
                     self._speak("Uygulama açılamadı: " + str(exc))
@@ -252,6 +282,46 @@ class Karaoglan:
             self._speak("Not Defteri, Hesap Makinesi, Paint ve Dosya Gezgini açabilirim. Saat ve sistem durumunu söyleyebilirim.")
             return
         self._speak("Bu komutu henüz desteklemiyorum. Yardım diyerek yapabildiklerimi öğrenebilirsiniz.")
+
+    def _close_launched_app(self, label: str) -> None:
+        processes = self.launched_apps.get(label, [])
+        live_pids: set[int] = set()
+        for process in processes:
+            if process.poll() is None:
+                live_pids.add(process.pid)
+                try:
+                    parent = psutil.Process(process.pid)
+                    live_pids.update(child.pid for child in parent.children(recursive=True))
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+
+        if not live_pids:
+            self.launched_apps.pop(label, None)
+            self._speak(f"Açık {label} penceresi bulamadım. Uygulamayı önce KARAOĞLAN ile açın.")
+            return
+
+        # Send a normal Windows close message; do not force-kill apps or lose
+        # unsaved user work. The app may ask the user to save before closing.
+        WM_CLOSE = 0x0010
+        closed_windows = 0
+        user32 = ctypes.windll.user32
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        def enum_callback(hwnd, _lparam):
+            nonlocal closed_windows
+            if user32.IsWindowVisible(hwnd):
+                pid = ctypes.c_ulong()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if pid.value in live_pids:
+                    user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+                    closed_windows += 1
+            return True
+
+        user32.EnumWindows(enum_callback, 0)
+        if closed_windows:
+            self._speak(f"{label.title()} penceresine kapatma isteği gönderdim. Kaydedilmemiş dosya varsa kaydetme sorusu çıkabilir.")
+        else:
+            self._speak(f"{label.title()} işlemi açık ama penceresini bulamadım. Uygulamayı kendiniz kontrol edin.")
 
     def _system_status(self) -> None:
         ram = psutil.virtual_memory()
@@ -268,7 +338,11 @@ class Karaoglan:
 
     def close(self) -> None:
         self.stop_event.set()
-        self.tts_queue.put(None)
+        if self.engine is not None:
+            try:
+                self.engine.stop()
+            except Exception:
+                pass
         self.root.destroy()
 
 
