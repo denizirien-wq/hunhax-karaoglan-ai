@@ -6,6 +6,7 @@ import platform
 import queue
 import subprocess
 import threading
+from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 
@@ -65,6 +66,8 @@ class Karaoglan:
                    command=self.stop_listening).pack(side="left", padx=8)
         ttk.Button(buttons, text="Sistem durumunu göster",
                    command=lambda: self.handle_command("sistem durumunu göster")).pack(side="left")
+        ttk.Button(buttons, text="GitHub'dan güncelle",
+                   command=self.update_from_github).pack(side="left", padx=8)
         self.status = tk.StringVar(value="Durum: Hazır")
         ttk.Label(frame, textvariable=self.status).pack(anchor="w", pady=(0, 8))
         self.output = tk.Text(frame, wrap="word", height=18, state="disabled",
@@ -105,6 +108,44 @@ class Karaoglan:
         except queue.Empty:
             pass
         self.root.after(100, self._process_events)
+
+    def update_from_github(self) -> None:
+        """Pull the latest committed version from the configured GitHub remote."""
+        repo_root = Path(__file__).resolve().parent.parent
+        if not (repo_root / ".git").exists():
+            self._log("Güncelleme yapılamadı: Bu klasör Git deposu değil. GitHub'dan ZIP indirdiyseniz git clone ile kurun.")
+            self._speak("Bu kurulum Git deposu değil. Güncelleme yapılamadı.")
+            return
+
+        self.status.set("Durum: GitHub güncellemesi denetleniyor")
+        self._log("GitHub'dan güncellemeler kontrol ediliyor...")
+
+        def worker() -> None:
+            try:
+                check = subprocess.run(
+                    ["git", "-C", str(repo_root), "pull", "--ff-only"],
+                    capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", timeout=120, check=False,
+                )
+                output = (check.stdout or "").strip()
+                error = (check.stderr or "").strip()
+                if check.returncode == 0:
+                    message = output or "GitHub ile eşitlendi. Zaten güncelsiniz."
+                    self.events.put(("log", message))
+                    self.events.put(("status", "Durum: Güncelleme kontrolü tamamlandı"))
+                    self.events.put(("log", "Yeni kod geldiyse uygulamayı kapatıp yeniden açın."))
+                else:
+                    detail = error or output or f"Git hata kodu: {check.returncode}"
+                    self.events.put(("log", "GitHub güncellemesi başarısız: " + detail))
+                    self.events.put(("status", "Durum: Güncelleme başarısız"))
+            except FileNotFoundError:
+                self.events.put(("log", "Git bulunamadı. Git for Windows kurulu olmalı ve PATH'e eklenmeli."))
+                self.events.put(("status", "Durum: Git bulunamadı"))
+            except subprocess.TimeoutExpired:
+                self.events.put(("log", "GitHub bağlantısı zaman aşımına uğradı. İnternet bağlantısını kontrol edin."))
+                self.events.put(("status", "Durum: Zaman aşımı"))
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def start_listening(self) -> None:
         if self.listening:
