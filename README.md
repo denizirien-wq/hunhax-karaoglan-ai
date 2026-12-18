@@ -52,3 +52,20 @@ py -m unittest discover -s tests
 ```
 
 Testler komut akışını taklit eder; gerçek Windows onarımı veya donanım testi gerçekleştirmez.
+
+
+## Türkçe sesli masaüstü asistanı
+
+Yeni başlangıç sürümü `karaoglan_desktop/` klasöründedir. Windows üzerinde mikrofonla Türkçe komut alır, sesli yanıt verir, CPU/RAM/disk durumunu raporlar ve yalnızca izin listesindeki temel Windows uygulamalarını açar.
+
+Hızlı başlangıç:
+
+```powershell
+cd karaoglan_desktop
+py -m venv .venv
+.venv\\Scripts\\activate
+py -m pip install -r requirements.txt
+py main.py
+```
+
+Ayrıntılar ve güvenlik sınırları için [masaüstü asistanı README](karaoglan_desktop/README.md) dosyasına bakın.
