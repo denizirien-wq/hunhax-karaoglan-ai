@@ -261,8 +261,12 @@ class Karaoglan:
         close_words = ("kapat", "kapatır mısın", "kapatir misin", "sonlandır")
         if any(word in text for word in close_words):
             matched = next((label for label in APP_ALLOWLIST if label in text), None)
-            if matched is None and any(term in text for term in ("uygulamayı", "uygulamayi", "pencereyi", "açık programı", "acik programi")):
-                matched = next(iter(self.launched_apps), None)
+            if matched is None and (
+                text.strip() in ("kapat", "kapat lütfen", "kapat lutfen", "uygulamayı kapat", "uygulamayi kapat")
+                or any(term in text for term in ("uygulamayı", "uygulamayi", "pencereyi", "açık programı", "acik programi"))
+            ):
+                # A bare "kapat" closes the most recently launched app.
+                matched = next(reversed(self.launched_apps), None) if self.launched_apps else None
             if matched:
                 self._close_launched_app(matched)
             else:
