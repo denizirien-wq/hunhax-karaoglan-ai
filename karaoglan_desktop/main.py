@@ -18,8 +18,10 @@ import sounddevice as sd
 import speech_recognition as sr
 
 
-# Load private settings from karaoglan_desktop/.env.
-load_dotenv()
+# Load private settings from the .env file next to this script,
+# regardless of the folder from which the app was launched.
+ENV_FILE = Path(__file__).resolve().with_name(".env")
+load_dotenv(dotenv_path=ENV_FILE, override=True)
 
 # Generic key slot. The provider-specific integration can use this after
 # the service/API is identified. Never hard-code secrets in this file.
@@ -51,6 +53,8 @@ class Karaoglan:
         self.root.after(100, self._process_events)
         self._log("KARAOĞLAN hazır. Dinlemeyi başlat düğmesine basabilirsiniz.")
         self._log("Özel API anahtarı: " + ("yüklendi" if API_KEY else "tanımlanmadı"))
+        if not API_KEY:
+            self._log(f"API anahtarı için .env dosyası bekleniyor: {ENV_FILE}")
         self._speak("Merhaba. Ben Karaoğlan. Size nasıl yardımcı olabilirim?")
 
     def _build_ui(self) -> None:
