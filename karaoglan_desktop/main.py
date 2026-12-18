@@ -88,6 +88,8 @@ class Karaoglan:
                     self.handle_command(value)
                 elif kind == "status":
                     self.status.set(value)
+                elif kind == "listen_button":
+                    self.listen_button.configure(state="normal")
                 else:
                     self._log(value)
         except queue.Empty:
@@ -186,31 +188,5 @@ class Karaoglan:
 def main() -> None:
     root = tk.Tk()
     app = Karaoglan(root)
-
-    def process_events_with_button() -> None:
-        try:
-            while True:
-                kind, value = app.events.get_nowait()
-                if kind == "heard":
-                    app._log("SİZ: " + value)
-                    app.handle_command(value)
-                elif kind == "status":
-                    app.status.set(value)
-                elif kind == "listen_button":
-                    app.listen_button.configure(state="normal")
-                else:
-                    app._log(value)
-        except queue.Empty:
-            pass
-        if root.winfo_exists():
-            root.after(100, process_events_with_button)
-
-    # Replace the initial event pump with one that also handles microphone state.
-    root.after_cancel
     root.protocol("WM_DELETE_WINDOW", app.close)
-    root.after(100, process_events_with_button)
     root.mainloop()
-
-
-if __name__ == "__main__":
-    main()
